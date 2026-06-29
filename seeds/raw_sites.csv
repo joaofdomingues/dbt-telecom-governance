@@ -1,0 +1,13 @@
+site_id,site_name,market,region,latitude,longitude,site_type,deployment_date,is_active
+SITE-FI-01,Helsinki North,Finland,EMEA,60.1699,24.9384,Urban,2023-03-01,true
+SITE-FI-02,Helsinki South,Finland,EMEA,60.1550,24.9500,Urban,2023-03-01,true
+SITE-FI-03,Espoo Central,Finland,EMEA,60.2052,24.6522,Suburban,2023-06-15,true
+SITE-DK-01,Copenhagen East,Denmark,EMEA,55.6761,12.5683,Urban,2023-04-01,true
+SITE-DK-02,Copenhagen West,Denmark,EMEA,55.6800,12.5400,Urban,2023-04-01,true
+SITE-DK-03,Aarhus Central,Denmark,EMEA,56.1629,10.2039,Urban,2023-07-01,true
+SITE-FR-01,Paris La Defense,France,EMEA,48.8924,2.2363,Urban,2023-02-01,true
+SITE-FR-02,Paris Suburbs,France,EMEA,48.8200,2.3000,Suburban,2023-02-01,true
+SITE-FR-03,Lyon Centre,France,EMEA,45.7640,4.8357,Urban,2023-05-01,true
+SITE-ES-01,Madrid Centro,Spain,EMEA,40.4168,-3.7038,Urban,2023-05-01,true
+SITE-ES-02,Madrid Norte,Spain,EMEA,40.4500,-3.6900,Suburban,2023-05-01,true
+SITE-ES-03,Barcelona,Spain,EMEA,41.3851,2.1734,Urban,2023-08-01,true

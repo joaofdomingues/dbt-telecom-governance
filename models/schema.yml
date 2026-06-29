@@ -1,0 +1,103 @@
+version: 2
+
+sources:
+  - name: raw_network_events
+    description: "Raw network KPI events loaded from Nokia OSS exports"
+
+models:
+  - name: stg_network_events
+    description: >
+      Staged and validated network events. Applies type casting, null handling,
+      and inline data quality flags before downstream consumption.
+    columns:
+      - name: event_id
+        description: "Unique identifier for the network event"
+        data_tests:
+          - unique
+          - not_null
+      - name: site_id
+        description: "Reference to the network site"
+        data_tests:
+          - not_null
+      - name: throughput_mbps
+        description: "Measured downlink throughput in Mbps. Can be null (missing data)."
+      - name: availability_pct
+        description: "Site availability percentage (0-100)"
+      - name: dq_status
+        description: "Data quality classification: VALID, MISSING_DATA, INVALID_VALUE, DEGRADED, HIGH_ERROR_RATE"
+        data_tests:
+          - accepted_values:
+              values: ['VALID', 'MISSING_DATA', 'INVALID_VALUE', 'DEGRADED', 'HIGH_ERROR_RATE']
+
+  - name: stg_sites
+    description: "Cleaned site dimension with geometry and deployment metadata."
+    columns:
+      - name: site_id
+        description: "Unique site identifier"
+        data_tests:
+          - unique
+          - not_null
+      - name: market
+        description: "Country market"
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['Finland', 'Denmark', 'France', 'Spain']
+      - name: is_active
+        description: "Whether the site is currently operational"
+        data_tests:
+          - not_null
+
+  - name: int_network_events_enriched
+    description: >
+      VALID events joined with site metadata. Adds performance tier classification.
+      Excludes all records with DQ issues.
+    columns:
+      - name: event_id
+        data_tests:
+          - unique
+          - not_null
+      - name: performance_tier
+        data_tests:
+          - accepted_values:
+              values: ['PREMIUM', 'STANDARD', 'BELOW_TARGET']
+
+  - name: mart_network_kpi_hourly
+    description: >
+      Hourly KPI aggregates by market and technology. Primary mart consumed by
+      Power BI dashboards for operational reporting.
+    columns:
+      - name: event_hour
+        data_tests:
+          - not_null
+      - name: market
+        data_tests:
+          - not_null
+      - name: avg_availability_pct
+        description: "Must remain above 99.0% to meet SLA thresholds"
+
+  - name: mart_site_scorecard
+    description: >
+      Per-site composite performance score (0-100) and letter grade.
+      Used for governance reviews and vendor SLA enforcement.
+    columns:
+      - name: site_id
+        data_tests:
+          - unique
+          - not_null
+      - name: composite_score
+        description: "Weighted score: 40% throughput + 30% latency + 30% availability"
+      - name: performance_grade
+        data_tests:
+          - accepted_values:
+              values: ['A', 'B', 'C', 'D']
+
+  - name: dq_audit_report
+    description: >
+      Data quality audit log by date, market, and technology.
+      Tracks DQ gate status (PASS/WARNING/FAIL) for each load batch.
+    columns:
+      - name: dq_gate_status
+        data_tests:
+          - accepted_values:
+              values: ['PASS', 'WARNING', 'FAIL']

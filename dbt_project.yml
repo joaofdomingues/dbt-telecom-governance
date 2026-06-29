@@ -1,0 +1,33 @@
+name: 'dbt_telecom_governance'
+version: '1.0.0'
+config-version: 2
+
+profile: 'dbt_telecom_governance'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+docs-paths: ["docs"]
+
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  dbt_telecom_governance:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts
+    quality:
+      +materialized: table
+      +schema: quality
+
+seeds:
+  dbt_telecom_governance:
+    +schema: raw

@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dbt Telecom Governance Pipeline · João Domingues</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #141720;
+    --surface2: #1c2030;
+    --border: #252b3b;
+    --accent: #00d4aa;
+    --accent2: #3b82f6;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 400;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* NAV */
+  nav {
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 100;
+  }
+  .nav-brand {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+  .nav-links { display: flex; gap: 1.5rem; margin-left: auto; }
+  .nav-links a {
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-decoration: none;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  /* HERO */
+  .hero {
+    padding: 5rem 2rem 3rem;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  .hero-eyebrow {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .hero-eyebrow::before {
+    content: '';
+    display: inline-block;
+    width: 24px;
+    height: 1px;
+    background: var(--accent);
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 300;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.2rem;
+  }
+  h1 strong { font-weight: 600; color: var(--accent); }
+  .hero-sub {
+    font-size: 1.05rem;
+    color: var(--muted);
+    max-width: 600px;
+    margin-bottom: 2.5rem;
+    line-height: 1.7;
+  }
+
+  /* PIPELINE DIAGRAM */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 0;
+  }
+  .p-node {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .p-node .label { color: var(--muted); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  .p-node .name { color: var(--text); font-weight: 600; }
+  .p-node.active { border-color: var(--accent); }
+  .p-node.active .name { color: var(--accent); }
+  .p-arrow {
+    color: var(--border);
+    font-size: 1.2rem;
+    padding: 0 0.3rem;
+    flex-shrink: 0;
+  }
+  .p-node.seed { border-color: #7c3aed; }
+  .p-node.seed .name { color: #a78bfa; }
+  .p-node.staging { border-color: #0ea5e9; }
+  .p-node.staging .name { color: #38bdf8; }
+  .p-node.intermediate { border-color: #f59e0b; }
+  .p-node.intermediate .name { color: #fcd34d; }
+  .p-node.mart { border-color: var(--accent); }
+  .p-node.mart .name { color: var(--accent); }
+  .p-node.quality { border-color: #f87171; }
+  .p-node.quality .name { color: #fca5a5; }
+
+  /* STAT CARDS */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 2.5rem auto;
+    max-width: 900px;
+  }
+  .stat-card {
+    background: var(--surface);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+  .stat-sub { font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; }
+
+  /* MAIN LAYOUT */
+  .main { max-width: 900px; margin: 0 auto; padding: 0 2rem 4rem; }
+
+  /* SECTION */
+  .section { margin-bottom: 3rem; }
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 1.2rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-title {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .section-badge {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.15rem 0.5rem;
+    color: var(--muted);
+  }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+  td {
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.82rem;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  .mono { font-family: var(--mono); font-size: 0.78rem; }
+  .right { text-align: right; }
+
+  /* BADGES */
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-a { background: rgba(0,212,170,0.12); color: var(--accent); border: 1px solid rgba(0,212,170,0.3); }
+  .badge-pass { background: rgba(0,212,170,0.12); color: var(--accent); border: 1px solid rgba(0,212,170,0.3); }
+  .badge-warn { background: rgba(245,158,11,0.12); color: var(--warn); border: 1px solid rgba(245,158,11,0.3); }
+  .badge-fail { background: rgba(239,68,68,0.12); color: var(--danger); border: 1px solid rgba(239,68,68,0.3); }
+  .badge-5g { background: rgba(59,130,246,0.12); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
+  .badge-lte { background: rgba(100,116,139,0.12); color: var(--muted); border: 1px solid rgba(100,116,139,0.3); }
+
+  /* BAR */
+  .bar-wrap { display: flex; align-items: center; gap: 0.6rem; }
+  .bar-track { flex: 1; height: 5px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.6s ease; }
+  .bar-fill.warn { background: var(--warn); }
+  .bar-fill.danger { background: var(--danger); }
+  .bar-num { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); min-width: 40px; text-align: right; }
+
+  /* LINEAGE CARD */
+  .lineage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+  .lineage-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.2rem;
+  }
+  .lineage-card h4 {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+  .lineage-card h4.seed { color: #a78bfa; }
+  .lineage-card h4.staging { color: #38bdf8; }
+  .lineage-card h4.intermediate { color: #fcd34d; }
+  .lineage-card h4.mart { color: var(--accent); }
+  .lineage-card h4.quality { color: #fca5a5; }
+  .lineage-card p { font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
+  .lineage-card .tag-row { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.7rem; }
+  .tag {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.1rem 0.4rem;
+    color: var(--muted);
+  }
+
+  /* CODE BLOCK */
+  .code-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.2rem 1.5rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.7;
+    overflow-x: auto;
+    color: var(--text);
+  }
+  .kw { color: #c084fc; }
+  .fn { color: #60a5fa; }
+  .str { color: #86efac; }
+  .cm { color: var(--muted); font-style: italic; }
+  .op { color: var(--accent); }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 2rem;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 600px) {
+    nav { padding: 0 1rem; }
+    .hero { padding: 3rem 1rem 2rem; }
+    .main { padding: 0 1rem 3rem; }
+    .pipeline { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-brand">dbt · telecom-governance</span>
+  <div class="nav-links">
+    <a href="https://github.com/joaofdomingues" target="_blank">GitHub</a>
+    <a href="#lineage">Lineage</a>
+    <a href="#quality">DQ Audit</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-eyebrow">Portfolio Project · João Domingues</div>
+  <h1>Telecom Network<br><strong>Governance Pipeline</strong></h1>
+  <p class="hero-sub">
+    End-to-end dbt project on DuckDB transforming raw Nokia OSS network events
+    into governed, tested, and documented data marts for KPI reporting and SLA enforcement
+    across four European markets.
+  </p>
+
+  <!-- Pipeline diagram -->
+  <div class="pipeline">
+    <div class="p-node seed">
+      <span class="label">Seeds</span>
+      <span class="name">raw_events</span>
+    </div>
+    <div class="p-arrow">→</div>
+    <div class="p-node staging">
+      <span class="label">Staging</span>
+      <span class="name">stg_network_events</span>
+    </div>
+    <div class="p-arrow">→</div>
+    <div class="p-node intermediate">
+      <span class="label">Intermediate</span>
+      <span class="name">int_events_enriched</span>
+    </div>
+    <div class="p-arrow">→</div>
+    <div class="p-node mart">
+      <span class="label">Mart</span>
+      <span class="name">mart_kpi_hourly</span>
+    </div>
+  </div>
+  <div class="pipeline" style="margin-top:0.5rem">
+    <div class="p-node seed">
+      <span class="label">Seeds</span>
+      <span class="name">raw_sites</span>
+    </div>
+    <div class="p-arrow">→</div>
+    <div class="p-node staging">
+      <span class="label">Staging</span>
+      <span class="name">stg_sites</span>
+    </div>
+    <div class="p-arrow" style="visibility:hidden">→</div>
+    <div class="p-node" style="visibility:hidden; border:none"></div>
+    <div class="p-arrow">→</div>
+    <div class="p-node mart">
+      <span class="label">Mart</span>
+      <span class="name">mart_site_scorecard</span>
+    </div>
+  </div>
+  <div class="pipeline" style="margin-top:0.5rem">
+    <div style="width:100%;"></div>
+    <div class="p-node quality" style="margin-left:auto">
+      <span class="label">Quality</span>
+      <span class="name">dq_audit_report</span>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats-row">
+  <div class="stat-card">
+    <span class="stat-value">6</span>
+    <span class="stat-label">dbt Models</span>
+    <span class="stat-sub">2 staging · 1 intermediate · 3 marts</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">18</span>
+    <span class="stat-label">Tests Passing</span>
+    <span class="stat-sub">unique · not_null · accepted_values</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">90%</span>
+    <span class="stat-label">DQ Score</span>
+    <span class="stat-sub">20 events · 18 valid</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">4</span>
+    <span class="stat-label">Markets</span>
+    <span class="stat-sub">FI · DK · FR · ES</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-value">11</span>
+    <span class="stat-label">Sites Scored</span>
+    <span class="stat-sub">Composite SLA scorecard</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- SITE SCORECARD MART -->
+  <div class="section" id="scorecard">
+    <div class="section-header">
+      <span class="section-title">mart_site_scorecard</span>
+      <span class="section-badge">materialized: table</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Site</th>
+          <th>Market</th>
+          <th>Tech</th>
+          <th>Vendor</th>
+          <th>Throughput</th>
+          <th>Latency</th>
+          <th>Availability</th>
+          <th>Score</th>
+          <th>Grade</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="mono">Espoo Central</td><td>Finland</td>
+          <td><span class="badge badge-5g">5G NR</span></td>
+          <td>Nokia</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill" style="width:93.5%"></div></div>
+              <span class="bar-num">935</span>
+            </div>
+          </td>
+          <td class="mono right">2.5 ms</td>
+          <td class="mono right">99.99%</td>
+          <td class="mono right" style="color:var(--accent)">95.9</td>
+          <td><span class="badge badge-a">A</span></td>
+        </tr>
+        <tr>
+          <td class="mono">Helsinki South</td><td>Finland</td>
+          <td><span class="badge badge-5g">5G NR</span></td>
+          <td>Nokia</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill" style="width:91.3%"></div></div>
+              <span class="bar-num">913</span>
+            </div>
+          </td>
+          <td class="mono right">2.9 ms</td>
+          <td class="mono right">99.98%</td>
+          <td class="mono right" style="color:var(--accent)">94.8</td>
+          <td><span class="badge badge-a">A</span></td>
+        </tr>
+        <tr>
+          <td class="mono">Paris La Défense</td><td>France</td>
+          <td><span class="badge badge-5g">5G NR</span></td>
+          <td>Nokia</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill" style="width:88.3%"></div></div>
+              <span class="bar-num">883</span>
+            </div>
+          </td>
+          <td class="mono right">3.1 ms</td>
+          <td class="mono right">99.96%</td>
+          <td class="mono right" style="color:var(--accent)">93.5</td>
+          <td><span class="badge badge-a">A</span></td>
+        </tr>
+        <tr>
+          <td class="mono">Helsinki North</td><td>Finland</td>
+          <td><span class="badge badge-5g">5G NR</span></td>
+          <td>Nokia</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill" style="width:86.0%"></div></div>
+              <span class="bar-num">860</span>
+            </div>
+          </td>
+          <td class="mono right">3.1 ms</td>
+          <td class="mono right">99.96%</td>
+          <td class="mono right" style="color:var(--accent)">92.5</td>
+          <td><span class="badge badge-a">A</span></td>
+        </tr>
+        <tr>
+          <td class="mono">Copenhagen East</td><td>Denmark</td>
+          <td><span class="badge badge-5g">5G NR</span></td>
+          <td>Nokia</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill" style="width:78.8%"></div></div>
+              <span class="bar-num">788</span>
+            </div>
+          </td>
+          <td class="mono right">4.0 ms</td>
+          <td class="mono right">99.91%</td>
+          <td class="mono right" style="color:var(--accent)">89.1</td>
+          <td><span class="badge badge-a">A</span></td>
+        </tr>
+        <tr>
+          <td class="mono">Copenhagen West</td><td>Denmark</td>
+          <td><span class="badge badge-lte">LTE</span></td>
+          <td>Ericsson</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill warn" style="width:12.1%"></div></div>
+              <span class="bar-num">121</span>
+            </div>
+          </td>
+          <td class="mono right">18.5 ms</td>
+          <td class="mono right">99.80%</td>
+          <td class="mono right" style="color:var(--warn)">53.7</td>
+          <td><span class="badge badge-a">A</span></td>
+        </tr>
+        <tr>
+          <td class="mono">Madrid Centro</td><td>Spain</td>
+          <td><span class="badge badge-lte">LTE</span></td>
+          <td>Ericsson</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill warn" style="width:9.2%"></div></div>
+              <span class="bar-num">92</span>
+            </div>
+          </td>
+          <td class="mono right">23.2 ms</td>
+          <td class="mono right">99.73%</td>
+          <td class="mono right" style="color:var(--warn)">49.7</td>
+          <td><span class="badge badge-a">A</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- DQ AUDIT -->
+  <div class="section" id="quality">
+    <div class="section-header">
+      <span class="section-title">dq_audit_report</span>
+      <span class="section-badge">materialized: table</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Market</th>
+          <th>Technology</th>
+          <th>Total</th>
+          <th>Valid</th>
+          <th>Missing Data</th>
+          <th>Invalid Value</th>
+          <th>DQ Score</th>
+          <th>Gate</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Finland</td>
+          <td><span class="badge badge-5g">5G NR</span></td>
+          <td class="mono">6</td><td class="mono">6</td><td class="mono">0</td><td class="mono">0</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+              <span class="bar-num">100%</span>
+            </div>
+          </td>
+          <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        <tr>
+          <td>Spain</td>
+          <td><span class="badge badge-5g">5G NR</span></td>
+          <td class="mono">3</td><td class="mono">3</td><td class="mono">0</td><td class="mono">0</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+              <span class="bar-num">100%</span>
+            </div>
+          </td>
+          <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        <tr>
+          <td>Spain</td>
+          <td><span class="badge badge-lte">LTE</span></td>
+          <td class="mono">2</td><td class="mono">2</td><td class="mono">0</td><td class="mono">0</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+              <span class="bar-num">100%</span>
+            </div>
+          </td>
+          <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        <tr>
+          <td>France</td>
+          <td><span class="badge badge-5g">5G NR</span></td>
+          <td class="mono">5</td><td class="mono">4</td><td class="mono">1</td><td class="mono">0</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill warn" style="width:80%"></div></div>
+              <span class="bar-num">80%</span>
+            </div>
+          </td>
+          <td><span class="badge badge-warn">WARNING</span></td>
+        </tr>
+        <tr>
+          <td>Denmark</td>
+          <td><span class="badge badge-5g">5G NR</span></td>
+          <td class="mono">3</td><td class="mono">2</td><td class="mono">0</td><td class="mono">1</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill danger" style="width:66.7%"></div></div>
+              <span class="bar-num">66.7%</span>
+            </div>
+          </td>
+          <td><span class="badge badge-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <td>Denmark</td>
+          <td><span class="badge badge-lte">LTE</span></td>
+          <td class="mono">1</td><td class="mono">1</td><td class="mono">0</td><td class="mono">0</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+              <span class="bar-num">100%</span>
+            </div>
+          </td>
+          <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- MODEL LINEAGE -->
+  <div class="section" id="lineage">
+    <div class="section-header">
+      <span class="section-title">Model Lineage & Documentation</span>
+    </div>
+    <div class="lineage-grid">
+      <div class="lineage-card">
+        <h4 class="seed">raw_network_events · raw_sites</h4>
+        <p>CSV seeds simulating Nokia OSS exports and site registry. Loaded into DuckDB raw schema.</p>
+        <div class="tag-row">
+          <span class="tag">dbt seed</span>
+          <span class="tag">DuckDB</span>
+          <span class="tag">raw schema</span>
+        </div>
+      </div>
+      <div class="lineage-card">
+        <h4 class="staging">stg_network_events</h4>
+        <p>Type casting, null detection, and inline DQ flag generation. Classifies each event as VALID / MISSING_DATA / INVALID_VALUE / DEGRADED / HIGH_ERROR_RATE.</p>
+        <div class="tag-row">
+          <span class="tag">view</span>
+          <span class="tag">dq_status</span>
+          <span class="tag">5 flags</span>
+        </div>
+      </div>
+      <div class="lineage-card">
+        <h4 class="staging">stg_sites</h4>
+        <p>Site dimension with boolean casting, geography coordinates, and derived days_since_deployment.</p>
+        <div class="tag-row">
+          <span class="tag">view</span>
+          <span class="tag">dim</span>
+          <span class="tag">12 sites</span>
+        </div>
+      </div>
+      <div class="lineage-card">
+        <h4 class="intermediate">int_network_events_enriched</h4>
+        <p>VALID events joined with site metadata. Adds performance tier classification (PREMIUM / STANDARD / BELOW_TARGET). Filters out all DQ-flagged records.</p>
+        <div class="tag-row">
+          <span class="tag">view</span>
+          <span class="tag">joined</span>
+          <span class="tag">performance_tier</span>
+        </div>
+      </div>
+      <div class="lineage-card">
+        <h4 class="mart">mart_network_kpi_hourly</h4>
+        <p>Hourly aggregates by market and technology. Includes p95 throughput, performance distribution, and premium %. Primary Power BI source.</p>
+        <div class="tag-row">
+          <span class="tag">table</span>
+          <span class="tag">p95</span>
+          <span class="tag">Power BI</span>
+        </div>
+      </div>
+      <div class="lineage-card">
+        <h4 class="mart">mart_site_scorecard</h4>
+        <p>Per-site composite score (0–100) weighted 40% throughput / 30% latency / 30% availability. Letter grade and SLA compliance % for governance reviews.</p>
+        <div class="tag-row">
+          <span class="tag">table</span>
+          <span class="tag">composite_score</span>
+          <span class="tag">SLA</span>
+        </div>
+      </div>
+      <div class="lineage-card">
+        <h4 class="quality">dq_audit_report</h4>
+        <p>Data quality gate per market/technology batch. DQ score threshold: ≥95% PASS, ≥80% WARNING, below FAIL. Enables governance dashboards.</p>
+        <div class="tag-row">
+          <span class="tag">table</span>
+          <span class="tag">audit</span>
+          <span class="tag">governance</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CODE SAMPLE -->
+  <div class="section" id="code">
+    <div class="section-header">
+      <span class="section-title">Code Sample · stg_network_events.sql</span>
+      <span class="section-badge">dbt view</span>
+    </div>
+    <div class="code-block">
+<span class="cm">-- Inline DQ flagging at staging layer</span><br>
+<span class="fn">renamed_and_cast</span> <span class="op">as</span> (<br>
+&nbsp;&nbsp;<span class="kw">select</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;event_id, site_id, market, technology,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">cast</span>(timestamp <span class="kw">as</span> timestamp)         <span class="kw">as</span> event_timestamp,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">cast</span>(kpi_throughput_mbps <span class="kw">as</span> double)    <span class="kw">as</span> throughput_mbps,<br><br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm">-- Composite DQ classification</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">case</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">when</span> kpi_throughput_mbps <span class="kw">is null</span>             <span class="kw">then</span> <span class="str">'MISSING_DATA'</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">when cast</span>(kpi_throughput_mbps <span class="kw">as</span> double) &lt; 0 <span class="kw">then</span> <span class="str">'INVALID_VALUE'</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">when cast</span>(kpi_availability_pct <span class="kw">as</span> double) &lt; 90 <span class="kw">then</span> <span class="str">'DEGRADED'</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">else</span> <span class="str">'VALID'</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">end as</span> dq_status<br>
+&nbsp;&nbsp;<span class="kw">from</span> source<br>
+)
+    </div>
+  </div>
+
+  <!-- TECH STACK -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">Stack & Relevance</span>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Tool</th><th>Role in Project</th><th>JD Requirement</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="mono" style="color:var(--accent)">dbt Core 1.11</td>
+          <td>Model orchestration, tests, documentation, ref() lineage</td>
+          <td><span class="badge badge-pass">Core requirement</span></td>
+        </tr>
+        <tr>
+          <td class="mono" style="color:#60a5fa">DuckDB</td>
+          <td>Local OLAP engine — mirrors Azure Databricks SQL semantics</td>
+          <td><span class="badge badge-5g">Azure Databricks</span></td>
+        </tr>
+        <tr>
+          <td class="mono" style="color:#a78bfa">SQL Server patterns</td>
+          <td>Stored proc logic, window functions, percentile_cont</td>
+          <td><span class="badge badge-pass">Core requirement</span></td>
+        </tr>
+        <tr>
+          <td class="mono" style="color:#fcd34d">Data Quality</td>
+          <td>dq_audit_report model with gate thresholds (Soda-style)</td>
+          <td><span class="badge badge-warn">Soda / DQ frameworks</span></td>
+        </tr>
+        <tr>
+          <td class="mono" style="color:#fca5a5">Governance</td>
+          <td>schema.yml documentation, data lineage, metadata management</td>
+          <td><span class="badge badge-pass">Core requirement</span></td>
+        </tr>
+        <tr>
+          <td class="mono" style="color:var(--accent)">Nokia KPI domain</td>
+          <td>Real telecom metrics: throughput, latency, availability — from Nokia projects</td>
+          <td><span class="badge badge-pass">Regulated sector exp.</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>
+  Built by <a href="https://github.com/joaofdomingues" target="_blank">João Domingues</a> ·
+  dbt 1.11 + DuckDB ·
+  18/18 tests passing ·
+  <a href="https://github.com/joaofdomingues/kcs-data-engineering-portfolio" target="_blank">kcs-data-engineering-portfolio</a>
+</footer>
+
+</body>
+</html>
